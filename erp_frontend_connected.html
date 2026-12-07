@@ -1,0 +1,119 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>نظام ERP</title>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<style>
+:root{--bg:#f4f6f8;--card:#fff;--tx:#17212b;--muted:#687581;--line:#e1e7ec;--brand:#087f73;--brand2:#e5f4f1;--danger:#b42318;--shadow:0 8px 28px #1525360d}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--tx);font-family:Tahoma,Arial,sans-serif}
+button,input{font:inherit}button{cursor:pointer;border:0;border-radius:10px;padding:11px 15px;background:var(--brand);color:#fff;font-weight:700}
+button:disabled{opacity:.55;cursor:wait}.secondary{background:var(--brand2);color:var(--brand)}.danger{background:#fff0ef;color:var(--danger)}
+input{width:100%;padding:12px;border:1px solid var(--line);border-radius:10px;background:#fff;margin:6px 0 12px}
+header{background:#fff;border-bottom:1px solid var(--line);padding:15px 20px;display:flex;align-items:center;justify-content:space-between;gap:12px;position:sticky;top:0;z-index:3}
+.brand{font-size:19px;font-weight:800}.sub{font-size:12px;color:var(--muted);margin-top:4px}
+main{max-width:1150px;margin:24px auto;padding:0 16px 40px}
+.panel,.card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:20px;box-shadow:var(--shadow)}
+.login{max-width:430px;margin:9vh auto}.login h1{font-size:23px;margin:0 0 8px}.muted{color:var(--muted);font-size:13px;line-height:1.8}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:14px}
+.layout{display:grid;grid-template-columns:220px 1fr;gap:18px}.side{align-self:start;position:sticky;top:88px}
+nav{display:grid;gap:7px}.navbtn{text-align:right;background:transparent;color:var(--tx);font-weight:600}.navbtn.active,.navbtn:hover{background:var(--brand2);color:var(--brand)}
+h2{font-size:20px;margin:0 0 14px}h3{font-size:16px;margin:0 0 8px}.metric{font-size:25px;font-weight:800;margin-top:8px}
+.notice{border:1px solid #f0d8a8;background:#fff9eb;color:#805b12;padding:14px;border-radius:12px;line-height:1.8}
+.status{font-size:12px;color:var(--muted);padding:7px 10px;background:#f3f5f7;border-radius:20px}
+table{width:100%;border-collapse:collapse;margin-top:10px}th,td{text-align:right;padding:11px 9px;border-bottom:1px solid var(--line);font-size:13px}th{color:var(--muted);font-weight:700}
+.toolbar{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:15px}
+.error{color:var(--danger);font-size:13px;white-space:pre-wrap}.hidden{display:none!important}
+@media(max-width:760px){.layout{grid-template-columns:1fr}.side{position:static}nav{display:flex;overflow:auto}.navbtn{white-space:nowrap}.panel,.card{padding:15px}header{padding:12px}}
+</style>
+</head>
+<body>
+<section id="login" class="panel login">
+  <h1>تسجيل الدخول</h1><p class="muted">سجّل الدخول بحسابك في Supabase للوصول إلى نظام ERP الجديد.</p>
+  <label>البريد الإلكتروني</label><input id="email" type="email" autocomplete="username" placeholder="name@example.com">
+  <label>كلمة المرور</label><input id="password" type="password" autocomplete="current-password" placeholder="كلمة المرور">
+  <button id="loginBtn" style="width:100%" onclick="signIn()">دخول</button>
+  <p id="loginMsg" class="error"></p>
+</section>
+<div id="application" class="hidden">
+<header><div><div class="brand">📊 نظام إدارة الأعمال ERP</div><div class="sub">نسخة جديدة متصلة بقاعدة البيانات المنظمة</div></div><div style="display:flex;align-items:center;gap:9px"><span id="userLabel" class="status"></span><button class="secondary" onclick="signOut()">خروج</button></div></header>
+<main>
+<div id="companyPending" class="panel hidden">
+  <h2>تم تسجيل الدخول بنجاح</h2>
+  <div class="notice">قاعدة البيانات متصلة، لكن لم يتم إنشاء الشركة داخل النظام بعد. بناءً على اتفاقنا، سنؤجل إدخال اسم المنشأة والبيانات الرسمية إلى آخر مرحلة. لذلك لن ننشئ بيانات تجريبية أو شركة باسم افتراضي.</div>
+  <p class="muted">الخطوة الحالية هي تجهيز واجهة النظام والتحقق من الاتصال. بعد اعتماد بيانات المنشأة في النهاية، سننشئ الشركة ونفتح وحدات التشغيل عليها.</p>
+  <div class="grid">
+    <div class="card"><h3>قاعدة البيانات</h3><div class="metric">متصلة</div><p class="muted">Supabase Auth</p></div>
+    <div class="card"><h3>بيانات المنشأة</h3><div class="metric">مؤجلة</div><p class="muted">لن نطلبها الآن</p></div>
+    <div class="card"><h3>البيانات القديمة</h3><div class="metric">منفصلة</div><p class="muted">لا استيراد ولا تعديل</p></div>
+  </div>
+</div>
+<div id="workspace" class="layout hidden">
+<aside class="panel side"><h3 style="margin-bottom:12px">القائمة الرئيسية</h3><nav id="menu"></nav></aside>
+<section>
+<div id="page" class="panel"></div>
+</section>
+</div>
+</main>
+</div>
+<script>
+const SB_URL="https://eotixvqovjcrhszngfxb.supabase.co";
+const SB_KEY="sb_publishable_9A2hAbpD4o85XcyP57V11A_SuoRYz5e";
+const sb=window.supabase.createClient(SB_URL,SB_KEY);
+let activeCompany=null,activeTab="home";
+const tabs=[
+ ["home","الرئيسية"],["accounts","دليل الحسابات"],["parties","العملاء والموردون"],["items","الأصناف"],["sales","فواتير المبيعات"],["purchases","فواتير المشتريات"],["journal","القيود اليومية"],["periods","الفترات المالية"]
+];
+function el(id){return document.getElementById(id)}
+function esc(v){return String(v??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]))}
+function show(id,on){el(id).classList.toggle("hidden",!on)}
+async function signIn(){
+ const email=el("email").value.trim(),password=el("password").value,btn=el("loginBtn");
+ el("loginMsg").textContent="";
+ if(!email||!password){el("loginMsg").textContent="اكتب البريد الإلكتروني وكلمة المرور.";return}
+ btn.disabled=true;btn.textContent="جارٍ الدخول…";
+ const {data,error}=await sb.auth.signInWithPassword({email,password});
+ btn.disabled=false;btn.textContent="دخول";
+ if(error){el("loginMsg").textContent="تعذر تسجيل الدخول: "+error.message;return}
+ await startApp(data.user);
+}
+async function signOut(){await sb.auth.signOut();activeCompany=null;show("application",false);show("login",true)}
+async function startApp(user){
+ show("login",false);show("application",true);el("userLabel").textContent=user.email||"حساب المستخدم";
+ const {data,error}=await sb.from("company_members").select("company_id,role,is_active,companies(id,legal_name,trade_name)").eq("user_id",user.id).eq("is_active",true);
+ if(error){show("companyPending",true);show("workspace",false);el("companyPending").querySelector(".notice").textContent="تم تسجيل الدخول، لكن تعذر قراءة عضوية الشركة. راجع سياسات RLS في Supabase. التفاصيل: "+error.message;return}
+ const memberships=(data||[]).filter(x=>x.companies);
+ if(!memberships.length){show("companyPending",true);show("workspace",false);return}
+ activeCompany=memberships[0].company_id;
+ el("userLabel").textContent=(memberships[0].companies.trade_name||memberships[0].companies.legal_name||user.email);
+ show("companyPending",false);show("workspace",true);renderMenu();await renderPage();
+}
+function renderMenu(){el("menu").innerHTML=tabs.map(([key,label])=>`<button class="navbtn ${key===activeTab?"active":""}" onclick="openTab('${key}')">${label}</button>`).join("")}
+async function openTab(key){activeTab=key;renderMenu();await renderPage()}
+function pageTitle(){return tabs.find(x=>x[0]===activeTab)?.[1]||"الرئيسية"}
+async function renderPage(){
+ const p=el("page");p.innerHTML=`<div class="toolbar"><div><h2>${pageTitle()}</h2><div class="muted">المنشأة الحالية: ${esc(el("userLabel").textContent)}</div></div><span class="status">الجرد الدوري • EGP</span></div><div class="muted">جارٍ تحميل البيانات…</div>`;
+ if(activeTab==="home"){
+  const [a,pt,it,si,pi,je]=await Promise.all([
+   sb.from("accounts").select("id",{count:"exact",head:true}).eq("company_id",activeCompany),
+   sb.from("parties").select("id",{count:"exact",head:true}).eq("company_id",activeCompany),
+   sb.from("items").select("id",{count:"exact",head:true}).eq("company_id",activeCompany),
+   sb.from("sales_invoices").select("id",{count:"exact",head:true}).eq("company_id",activeCompany),
+   sb.from("purchase_invoices").select("id",{count:"exact",head:true}).eq("company_id",activeCompany),
+   sb.from("journal_entries").select("id",{count:"exact",head:true}).eq("company_id",activeCompany)
+  ]);
+  const vals=[["الحسابات",a.count],["العملاء والموردون",pt.count],["الأصناف",it.count],["فواتير المبيعات",si.count],["فواتير المشتريات",pi.count],["القيود اليومية",je.count]];
+  p.innerHTML=`<div class="toolbar"><div><h2>لوحة المعلومات</h2><div class="muted">ملخص سجلات الشركة</div></div><span class="status">EGP • الجرد الدوري</span></div><div class="grid">${vals.map(([n,v])=>`<div class="card"><div class="muted">${n}</div><div class="metric">${v??"—"}</div></div>`).join("")}</div><p class="muted" style="margin-top:16px">سيتم تفعيل إدخال وتعديل السجلات تدريجيًا بعد اختبار كل وحدة.</p>`;
+  return;
+ }
+ const map={accounts:["accounts","account_code,account_name,account_type,is_header,allow_posting"],parties:["parties","name,party_type,phone,tax_registration_no"],items:["items","sku,item_name,item_type,unit_name,sales_price"],sales:["sales_invoices","invoice_no,invoice_date,status,grand_total"],purchases:["purchase_invoices","invoice_no,invoice_date,status,grand_total"],journal:["journal_entries","entry_no,entry_date,description,status"],periods:["fiscal_periods","period_name,start_date,end_date,status"]};
+ const [table,cols]=map[activeTab];const {data,error}=await sb.from(table).select(cols).eq("company_id",activeCompany).limit(100);
+ if(error){p.innerHTML=`<h2>${pageTitle()}</h2><p class="error">${esc(error.message)}</p>`;return}
+ const rows=data||[];const fields=cols.split(",");
+ p.innerHTML=`<div class="toolbar"><div><h2>${pageTitle()}</h2><div class="muted">عرض أول 100 سجل</div></div><span class="status">${rows.length} سجل</span></div>${rows.length?`<div style="overflow:auto"><table><thead><tr>${fields.map(f=>`<th>${esc(f)}</th>`).join("")}</tr></thead><tbody>${rows.map(r=>`<tr>${fields.map(f=>`<td>${esc(r[f]??"—")}</td>`).join("")}</tr>`).join("")}</tbody></table></div>`:`<div class="notice">لا توجد سجلات في هذا القسم حتى الآن. سنضيف نماذج الإدخال والحفظ بعد تثبيت إعدادات الشركة.</div>`}`;
+}
+sb.auth.getSession().then(({data})=>{if(data.session)startApp(data.session.user)});
+</script>
+</body>
+</html>
