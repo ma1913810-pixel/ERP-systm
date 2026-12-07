@@ -55,6 +55,50 @@ async function renderTable(tab){const c=configs[tab],p=$('page');p.innerHTML=`<d
 function renderSettings(){$('page').innerHTML=`<div class="page-card"><div class="page-title"><div><h1>إعدادات النظام</h1><p>إعدادات بيئة العمل الحالية</p></div><span class="count">متصل</span></div><div class="setup-list"><div class="setup-item"><span>اسم النظام</span><b>NEXORA ERP</b></div><div class="setup-item"><span>العملة</span><b>EGP – الجنيه المصري</b></div><div class="setup-item"><span>نظام المخزون</span><b>الجرد الدوري</b></div><div class="setup-item"><span>أسلوب تكلفة التصنيع</span><b>التكلفة الفعلية لكل أمر إنتاج</b></div><div class="setup-item"><span>السنة المالية</span><b>1 يناير – 31 ديسمبر</b></div><div class="setup-item"><span>حالة بيانات المنشأة</span><b>مؤجلة حتى المرحلة النهائية</b></div></div><div class="notice" style="margin-top:18px">هذه النسخة تعرض البيانات الموجودة فقط. لم يتم إنشاء سجلات تجريبية أو تعديل بيانات قديمة.</div></div>`}
 async function signIn(e){e?.preventDefault();const btn=$('loginBtn');$('loginError').textContent='';btn.disabled=true;btn.textContent='جارٍ التحقق…';try{const {data,error}=await sb.auth.signInWithPassword({email:$('email').value.trim(),password:$('password').value});if(error)throw error;await startApp(data.user)}catch(err){$('loginError').textContent='تعذر تسجيل الدخول: '+(err.message||'حدث خطأ غير متوقع')}finally{btn.disabled=false;btn.textContent='تسجيل الدخول'}}
 async function signOut(){await sb.auth.signOut();companyId=null;userNow=null;show('appView',false);show('pendingView',false);show('loginView',true)}
-async function startApp(user){userNow=user;$('userLabel').textContent=user.email||'حساب المستخدم';show('loginView',false);const {data,error}=await sb.from('company_members').select('company_id,role,is_active,companies(id,legal_name,trade_name)').eq('user_id',user.id).eq('is_active',true);if(error){show('pendingView',true);$('pendingView').querySelector('.highlight').textContent='تم تسجيل الدخول، لكن تعذر قراءة عضوية المنشأة: '+error.message;return}const m=(data||[]).find(x=>x.companies);if(!m){show('pendingView',true);return}companyId=m.company_id;$('userLabel').textContent=m.companies.trade_name||m.companies.legal_name||user.email;show('pendingView',false);show('appView',true);activeTab='home';renderNav();await openTab('home')}
-$('loginForm').addEventListener('submit',signIn);sb.auth.onAuthStateChange((event,session)=>{if(event==='SIGNED_IN'&&session?.user&&$('loginView')&&!$('loginView').classList.contains('hidden'))startApp(session.user)});(async()=>{try{const {data,error}=await sb.auth.getSession();if(error)throw error;if(data.session)await startApp(data.session.user)}catch(e){$('loginError').textContent='تعذر الاتصال بخدمة تسجيل الدخول: '+e.message}})();
+async function startApp(user){
+  userNow=user;
+  $('userLabel').textContent=user.email||'حساب المستخدم';
+  show('loginView',false);
+  show('pendingView',false);
+  show('appView',false);
+  try{
+    const {data,error}=await sb.from('company_members')
+      .select('company_id,role,is_active,companies(id,legal_name,trade_name)')
+      .eq('user_id',user.id).eq('is_active',true);
+    if(error){
+      show('pendingView',true);
+      $('pendingView').querySelector('.highlight').textContent=
+        'تم تسجيل الدخول بنجاح، لكن تعذر قراءة عضوية المنشأة: '+error.message;
+      return;
+    }
+    const m=(data||[]).find(x=>x.companies);
+    if(!m){
+      show('pendingView',true);
+      return;
+    }
+    companyId=m.company_id;
+    $('userLabel').textContent=m.companies.trade_name||m.companies.legal_name||user.email;
+    show('pendingView',false);
+    show('appView',true);
+    activeTab='home';
+    renderNav();
+    await openTab('home');
+  }catch(err){
+    show('appView',false);
+    show('pendingView',true);
+    $('pendingView').querySelector('.highlight').textContent=
+      'تم تسجيل الدخول بنجاح، لكن تعذر الاتصال ببيانات المنشأة. تفاصيل الخطأ: '+(err?.message||'خطأ اتصال غير معروف');
+  }
+}
+$('loginForm').addEventListener('submit',signIn);
+(async()=>{
+  try{
+    const {data,error}=await sb.auth.getSession();
+    if(error)throw error;
+    if(data.session)await startApp(data.session.user);
+  }catch(e){
+    show('loginView',true);
+    $('loginError').textContent='تعذر استعادة جلسة الدخول: '+(e?.message||'خطأ غير معروف');
+  }
+})();
 </script></body></html>
